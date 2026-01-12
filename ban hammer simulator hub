@@ -1,0 +1,182 @@
+-- ===== KAVO UI =====
+local Library = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"
+))()
+
+local Window = Library.CreateLib("Ban Hammer Simulator", "BloodTheme")
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- ===== ESTADOS =====
+local pullEnabled = false
+local selectedNPC = nil
+local killRange = 2000
+
+-- ===== UTILS =====
+local function getChar()
+    return LocalPlayer.Character
+end
+
+local function getHRP(model)
+    return model and model:FindFirstChild("HumanoidRootPart")
+end
+
+-- ===== DETECTAR MARRETA EQUIPADA =====
+local function getEquippedHammer()
+    local char = getChar()
+    if not char then return nil end
+
+    for _, tool in pairs(char:GetChildren()) do
+        if tool:IsA("Tool") then
+            local n = tool.Name:lower()
+            if n:find("hammer") or n:find("marreta") then
+                return tool
+            end
+        end
+    end
+    return nil
+end
+
+-- ===== LISTAR NPCs =====
+local function listarNPCs()
+    local t = {}
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v:FindFirstChildOfClass("Humanoid") then
+            if not table.find(t, v.Name) then
+                table.insert(t, v.Name)
+            end
+        end
+    end
+    table.sort(t)
+    return t
+end
+
+-- ===== PUXAR NPC (NA FRENTE DO PLAYER) =====
+local function puxarNPC(nome)
+    local char = getChar()
+    local hrp = getHRP(char)
+    if not hrp then return end
+
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == nome then
+            local nhrp = getHRP(v)
+            if nhrp then
+                -- Z NEGATIVO = FRENTE DO PLAYER
+                nhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, -5)
+            end
+        end
+    end
+end
+
+-- ===== TELEPORTAR ATÉ NPC =====
+local function teleportToNPC(nome)
+    local char = getChar()
+    local hrp = getHRP(char)
+    if not hrp then return end
+
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == nome then
+            local nhrp = getHRP(v)
+            if nhrp then
+                hrp.CFrame = nhrp.CFrame * CFrame.new(0, 0, -5)
+                return
+            end
+        end
+    end
+end
+
+-- ===== KILL AURA (AUTOMÁTICA COM MARRETA) =====
+task.spawn(function()
+    while task.wait(0.25) do
+        local char = getChar()
+        local hrp = getHRP(char)
+        if not hrp then continue end
+
+        local hammer = getEquippedHammer()
+        if not hammer then continue end -- precisa estar equipada
+
+        for _, v in pairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and v ~= char and v:FindFirstChildOfClass("Humanoid") then
+                local nhrp = getHRP(v)
+                if nhrp then
+                    local dist = (nhrp.Position - hrp.Position).Magnitude
+                    if dist <= killRange then
+                        hammer:Activate()
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ===== LOOP PULL =====
+task.spawn(function()
+    while task.wait(0.5) do
+        if pullEnabled and selectedNPC then
+            puxarNPC(selectedNPC)
+        end
+    end
+end)
+
+-- ===== UI =====
+local Tab = Window:NewTab("Main")
+local Sec = Tab:NewSection("NPC Control")
+
+local dropdown
+dropdown = Sec:NewDropdown(
+    "Selecionar NPC",
+    "Escolha o NPC",
+    listarNPCs(),
+    function(opt)
+        selectedNPC = opt
+    end
+)
+
+Sec:NewButton("Atualizar NPCs", "Recarrega a lista", function()
+    dropdown:Refresh(listarNPCs())
+end)
+
+Sec:NewToggle("Puxar NPC", "Puxa o NPC selecionado", function(state)
+    pullEnabled = state
+end)
+
+Sec:NewButton("Teleportar até NPC", "Vai até o NPC selecionado", function()
+    if selectedNPC then
+        teleportToNPC(selectedNPC)
+    end
+end)
+
+Sec:NewSlider("Kill Aura Range", "Alcance da Kill Aura", 2000, 50, function(v)
+    killRange = v
+end)
+
+-- ===== BOLINHA (ABRIR / FECHAR HUB) =====
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "MiniToggle"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local btn = Instance.new("TextButton")
+btn.Parent = gui
+btn.Size = UDim2.fromOffset(50, 50)
+btn.Position = UDim2.fromScale(0.08, 0.6)
+btn.Text = "☠"
+btn.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
+btn.TextColor3 = Color3.new(1,1,1)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 24
+btn.BorderSizePixel = 0
+btn.AutoButtonColor = true
+btn.Active = true
+btn.Draggable = true
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1,0)
+corner.Parent = btn
+
+btn.MouseButton1Click:Connect(function()
+    Library:ToggleUI()
+end)
