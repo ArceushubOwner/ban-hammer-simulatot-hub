@@ -9,9 +9,11 @@ local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
 -- ===== ESTADOS =====
-local pullEnabled = false
+local pullFrontEnabled = false
+local pullBackEnabled = false
 local selectedNPC = nil
 local killRange = 2000
+local pullDistance = 16
 
 -- ===== UTILS =====
 local function getChar()
@@ -22,7 +24,7 @@ local function getHRP(model)
     return model and model:FindFirstChild("HumanoidRootPart")
 end
 
--- ===== DETECTAR MARRETA EQUIPADA =====
+-- ===== DETECTAR MARRETA =====
 local function getEquippedHammer()
     local char = getChar()
     if not char then return nil end
@@ -52,8 +54,8 @@ local function listarNPCs()
     return t
 end
 
--- ===== PUXAR NPC (NA FRENTE DO PLAYER) =====
-local function puxarNPC(nome)
+-- ===== PUXAR NPC NA FRENTE =====
+local function puxarNPCFrente(nome)
     local char = getChar()
     local hrp = getHRP(char)
     if not hrp then return end
@@ -62,8 +64,23 @@ local function puxarNPC(nome)
         if v:IsA("Model") and v.Name == nome then
             local nhrp = getHRP(v)
             if nhrp then
-                -- Z NEGATIVO = FRENTE DO PLAYER
-                nhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, -5)
+                nhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, -pullDistance)
+            end
+        end
+    end
+end
+
+-- ===== PUXAR NPC ATRÁS =====
+local function puxarNPCAtras(nome)
+    local char = getChar()
+    local hrp = getHRP(char)
+    if not hrp then return end
+
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Model") and v.Name == nome then
+            local nhrp = getHRP(v)
+            if nhrp then
+                nhrp.CFrame = hrp.CFrame * CFrame.new(0, 0, pullDistance)
             end
         end
     end
@@ -86,7 +103,7 @@ local function teleportToNPC(nome)
     end
 end
 
--- ===== KILL AURA (AUTOMÁTICA COM MARRETA) =====
+-- ===== KILL AURA =====
 task.spawn(function()
     while task.wait(0.25) do
         local char = getChar()
@@ -94,7 +111,7 @@ task.spawn(function()
         if not hrp then continue end
 
         local hammer = getEquippedHammer()
-        if not hammer then continue end -- precisa estar equipada
+        if not hammer then continue end
 
         for _, v in pairs(workspace:GetDescendants()) do
             if v:IsA("Model") and v ~= char and v:FindFirstChildOfClass("Humanoid") then
@@ -112,9 +129,14 @@ end)
 
 -- ===== LOOP PULL =====
 task.spawn(function()
-    while task.wait(0.5) do
-        if pullEnabled and selectedNPC then
-            puxarNPC(selectedNPC)
+    while task.wait(0.4) do
+        if selectedNPC then
+            if pullFrontEnabled then
+                puxarNPCFrente(selectedNPC)
+            end
+            if pullBackEnabled then
+                puxarNPCAtras(selectedNPC)
+            end
         end
     end
 end)
@@ -137,39 +159,42 @@ Sec:NewButton("Atualizar NPCs", "Recarrega a lista", function()
     dropdown:Refresh(listarNPCs())
 end)
 
-Sec:NewToggle("Puxar NPC", "Puxa o NPC selecionado", function(state)
-    pullEnabled = state
+Sec:NewToggle("Puxar NPC na Frente", "Para marreta que atira", function(state)
+    pullFrontEnabled = state
 end)
 
-Sec:NewButton("Teleportar até NPC", "Vai até o NPC selecionado", function()
+Sec:NewToggle("Puxar NPC Atrás", "NPC fica atrás", function(state)
+    pullBackEnabled = state
+end)
+
+Sec:NewSlider("Distância do NPC", "0 colado | 16 padrão", 50, 0, function(v)
+    pullDistance = v
+end)
+
+Sec:NewButton("Teleportar até NPC", "Vai até o NPC", function()
     if selectedNPC then
         teleportToNPC(selectedNPC)
     end
 end)
 
-Sec:NewSlider("Kill Aura Range", "Alcance da Kill Aura", 2000, 50, function(v)
+Sec:NewSlider("Kill Aura Range", "Alcance", 2000, 50, function(v)
     killRange = v
 end)
 
--- ===== BOLINHA (ABRIR / FECHAR HUB) =====
-local player = Players.LocalPlayer
-
+-- ===== BOLINHA COM IMAGE ID =====
 local gui = Instance.new("ScreenGui")
 gui.Name = "MiniToggle"
 gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
-local btn = Instance.new("TextButton")
+local btn = Instance.new("ImageButton")
 btn.Parent = gui
-btn.Size = UDim2.fromOffset(50, 50)
+btn.Size = UDim2.fromOffset(55, 55)
 btn.Position = UDim2.fromScale(0.08, 0.6)
-btn.Text = "☠"
+btn.Image = "rbxassetid://72307215622453"
 btn.BackgroundColor3 = Color3.fromRGB(120, 0, 0)
-btn.TextColor3 = Color3.new(1,1,1)
-btn.Font = Enum.Font.GothamBold
-btn.TextSize = 24
+btn.BackgroundTransparency = 1
 btn.BorderSizePixel = 0
-btn.AutoButtonColor = true
 btn.Active = true
 btn.Draggable = true
 
